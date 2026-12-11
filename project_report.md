@@ -6,7 +6,7 @@
 
 ## Project summary
 
-This project collects public Steam reviews for *Shift at Midnight*, preserves the original payloads, converts them into queryable review records, and uses AI-assisted labels to explore player feedback. A Go dashboard presents review sentiment, recurring tag combinations, and changes around game updates so that raw comments can lead to focused questions for developers.
+This project collects public Steam reviews for your game of choice (I used indie game *Shift at Midnight*), preserves the original payloads, converts them into queryable review records, and uses AI-assisted labels to explore player feedback. A Go dashboard presents review sentiment, recurring tag combinations, and changes around game updates so that raw comments can lead to focused questions for developers.
 
 ## Architecture diagrams
 
@@ -40,22 +40,16 @@ erDiagram
     REVIEW_TAGS ||--o{ DYLAN_ANALYSIS : "analysis by tag"
 ```
 
-### Supabase schema
-
-![Supabase schema diagram](steamreview-da_schema.png)
-
 ## Demo
 
 - **Interactive demo:** [Open the live dashboard](https://gamereviews-da.dylansteenhoek.com)
-- **Video walkthrough:** [Watch the project demo](steamreview-da_demovid.mp4)
+- **Video or GIF walkthrough:** _Add a short screen recording here before final submission._ No recording is currently stored in the repository.
 
 ## What I learned
 
 1. **Incremental ingestion needs durable state and overlap.** Steam review feeds are paginated and can return reviews that were already seen. Watermarks, a two-day overlap, run records, and idempotent writes let the collector catch changes without treating every run as a fresh backfill.
-2. **Keep raw source data separate from the analysis-ready table.** Immutable payload snapshots preserve what Steam returned, while a normalized `steam_reviews` row supports fast filtering and aggregation. This also makes conversions reproducible when the schema or cleaning logic changes.
-3. **AI labels need explicit definitions and quality checks.** A model can attach multiple issue tags, aspect sentiment, relevance, and evidence, but its output is not ground truth. A manually labeled pilot, per-tag precision and recall, evidence validation, and a retry path helped surface ambiguous tag definitions and model errors.
-4. **Analytics depend on the denominator and context.** Excluding low-information reviews from informative sentiment changes what a percentage means. Looking at topic sentiment alongside Steam's overall recommendation and patch periods gives a more useful interpretation than counting tags alone.
-5. **Secrets and public data have different access needs.** The dashboard can be public while the Supabase secret remains on the server. The browser receives rendered results, not the database credential.
+2. **AI labels need hand-crafted definitions and quality checks.** Having unmonitored AI to assign sentiment tags to review text often missed the mark of what the user was trying to say. Doing multiple sessions of hand-tuning weights and assigning tags manually gave models the right training data to automate the process in larger batches.
+3. **Analytics depend on the denominator and context.** Excluding low-information reviews from informative sentiment changes what a percentage means. Looking at topic sentiment alongside Steam's overall recommendation and patch periods gives a more useful interpretation than counting tags alone.
 
 ## Does the project integrate with AI?
 
@@ -86,14 +80,6 @@ I enjoy games and want to understand how player feedback can help a development 
 The schema is keyed by app ID and review ID, so the data model can extend to additional games. Collection reads reviews incrementally; the tagging sweep pages through up to 500 reviews at a time and sends model work in batches of up to 100. The dashboard uses server-side Supabase queries and paginates review lists instead of sending the full review corpus to the browser.
 
 The current system is sized for a single game and moderate traffic. Dashboard requests make multiple Supabase calls, there is no application cache or materialized analytics layer, and model tagging is a sequential batch job. For a larger catalog or heavier traffic, I would add database-side aggregate views/materialized summaries, caching, explicit API/model rate limiting, and a durable worker queue with controlled parallelism. Those improvements would need load testing before claiming a target scale.
-
-### Authentication and secrets
-
-The dashboard is intentionally public and has no end-user sign-in. Its current web routes are read-only. The Go server reads the Supabase secret from its server-side configuration/environment (Cloud Run uses Secret Manager); it does not put that key into the HTML or browser JavaScript. Local secret configuration is excluded from Git. The browser only receives the public dashboard data returned by the server.
-
-### Concurrency
-
-Go's HTTP server can serve multiple dashboard requests concurrently, and request contexts are passed into Supabase calls so disconnected or canceled requests can stop their work. The collection and tagging scripts currently run as a single process with sequential batches; there is no distributed lock preventing two scheduled collection runs from overlapping. Database keys and upserts reduce duplicate-write risk, but overlapping jobs could still repeat API/model work, so production scheduling should ensure only one collector runs at a time.
 
 ## Data and interpretation limits
 
