@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171a21">
+  <title>{{.ProjectName}}</title>
+  <link rel="stylesheet" href="/static/dashboard.css?v=wider-process-cards">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <section class="game-section topbar-game-section" aria-label="Selected game">
+        <div class="section-heading"><h2>Selected Game:</h2></div>
+        <div class="game-picker">
+          <div class="game-cover" aria-hidden="true">
+            <img class="game-cover-image" src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/3722330/759ecea2ffe1ad3819aefdda79e265b8b332bf8f/header.jpg?t=1793103951" alt="">
+          </div>
+          <div class="game-options" role="list" aria-label="Games in this project">
+            <div class="game-option selected" role="listitem" aria-current="true">
+              <span class="game-radio" aria-hidden="true"></span>
+              <span class="game-option-copy"><strong>Shift At Midnight</strong><small>Current dataset</small></span>
+            </div>
+            <div class="game-option planned" role="listitem" aria-disabled="true">
+              <span class="game-radio" aria-hidden="true"></span>
+              <span class="game-option-copy"><strong>Diablo IV</strong><small>Planned</small></span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <div class="page-loading-indicator" id="page-loading-indicator" role="status" aria-live="polite" aria-atomic="true" aria-hidden="true">
+        <div class="page-loading-label"><span class="page-loading-spinner" aria-hidden="true"></span><span id="page-loading-message">Loading dashboard…</span></div>
+        <div class="page-loading-track" aria-hidden="true"><span></span></div>
+      </div>
+      <a class="site-brand" href="/" aria-label="Steam review dashboard home">
+        <span class="brand-symbol" aria-hidden="true">SR</span>
+        <span class="brand-title">Data Pipeline <span class="brand-divider">-</span> Steam Reviews</span>
+      </a>
+      <div class="profile-block">
+        <div class="profile-copy">
+          <strong>{{.OwnerName}} Steenhoek</strong>
+          <a href="https://github.com/dylanexists" target="_blank" rel="noopener noreferrer">github.com/dylanexists</a>
+        </div>
+        <span class="profile-avatar" aria-hidden="true">D</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace-grid">
+    <aside class="sidebar" aria-label="Project navigation">
+      <section class="sidebar-section process-section">
+        <div class="section-heading">
+          <span class="section-kicker">Project notes</span>
+          <h2>Thought Process</h2>
+        </div>
+        <ol class="process-list">
+          <li class="process-card process-card-intro">
+            <span class="process-number">TLDR</span>
+            <div>
+              <strong>What and How</strong><p>In this project, I sought quantifiable data surrounding player review sentiments in order to streamline the process of analyzing user feedback. To accomplish this, I do the following: </p>
+                <p style="margin-left: 0.5em;">-Pipeline positive and negative steam reviews into a DB</p>
+                <p style="margin-left: 0.5em;">-Use a hand-tuned set of rules and weights to identify sentiments of the review's text (which I store as <strong>tags</strong>)</p>
+                <p style="margin-left: 0.5em;">-Perform different analysis on the tags and how they relate to reviews as a whole</p>
+                <p>Read the notes below for a deeper explanation.</p>
+            </div>
+          </li>
+          <li class="process-card">
+            <span class="process-number">01</span>
+            <div><strong>Collect Reviews + Setup Pipeline</strong><p>Create scripts to collect reviews from the Steam API to save to Supabase DB. One script ingested all reviews from 11/25/2026 and prior as a starting point. Additionally, two pipeline scripts keep the data updated, one script running daily to retrieve new/updated reviews, and the other running weekly to update the upvote/helpful interactions on every review.</p></div>
+          </li>
+          <li class="process-card">
+            <span class="process-number">02</span>
+            <div><strong>Tag and Sentiment</strong><p>Expanding past the positive/negative review mark and upvotes, I tagged each review with a relevance indicator, included topics, and overall sentiment of each topic (e.g., "Fun game, but the 3 hours of gameplay isn't worth the price" would be marked as a relevant review, with positive fun, negative price_value, and negative content_length). I started by tagging 50 reviews by hand, then running a script that used an AI model to go over ~300 reviews using my 50 as a sample of how to tag, then reviewed those 300 and used them as a sample for the remaining thousands of reviews.</p></div>
+          </li>
+          <li class="process-card process-card-next">
+            <span class="process-number">03</span>
+            <div><strong>Find recurring issues</strong><p>Analysis and developer-facing insights are next.</p></div>
+          </li>
+        </ol>
+      </section>
+      <div class="sidebar-footer"><span class="pipeline-dot"></span> Local dashboard prototype</div>
+    </aside>
+
+    <section class="dashboard-content" aria-label="Steam review analytics dashboard">
+      <div class="dashboard-layout">
+        <section class="analysis-card blue-card" aria-label="Analysis">
+          <nav class="analysis-tabs" aria-label="Analysis views">
+            <a class="analysis-tab{{if eq .AnalysisTab "positive_negative"}} active{{end}}" href="/?tab=positive_negative&language={{.Language}}&page=1"{{if eq .AnalysisTab "positive_negative"}} aria-current="page"{{end}}>Negative Tags in Positive Reviews</a>
+            <a class="analysis-tab{{if eq .AnalysisTab "negative_positive"}} active{{end}}" href="/?tab=negative_positive&language={{.Language}}&page=1"{{if eq .AnalysisTab "negative_positive"}} aria-current="page"{{end}}>Positive Tags in Negative Reviews</a>
+            <a class="analysis-tab{{if eq .AnalysisTab "sentiment"}} active{{end}}" href="/?tab=sentiment&language={{.Language}}&tag={{if .SelectedTagKey}}{{.SelectedTagKey}}{{else}}fun{{end}}"{{if eq .AnalysisTab "sentiment"}} aria-current="page"{{end}}>Sentiment</a>
+            <a class="analysis-tab{{if eq .AnalysisTab "informative"}} active{{end}}" href="/?tab=informative&language={{.Language}}&tag={{if and .SelectedTagKey (ne .SelectedTagKey "low_information")}}{{.SelectedTagKey}}{{else}}fun{{end}}"{{if eq .AnalysisTab "informative"}} aria-current="page"{{end}}>Optimized Sentiment</a>
+            <a class="analysis-tab{{if eq .AnalysisTab "issue_combinations"}} active{{end}}" href="/?tab=issue_combinations&language={{.Language}}"{{if eq .AnalysisTab "issue_combinations"}} aria-current="page"{{end}}>Issue Combinations</a>
+            <a class="analysis-tab{{if eq .AnalysisTab "updates"}} active{{end}}" href="/?tab=updates&language={{.Language}}&period={{.SelectedUpdatePeriod}}"{{if eq .AnalysisTab "updates"}} aria-current="page"{{end}}>Update Periods</a>
+          </nav>
+          {{if eq .AnalysisTab "updates"}}
+            {{if .UpdatePeriodError}}
+              <div class="analysis-inline-error update-period-error">{{.UpdatePeriodError}}</div>
+            {{else}}
+              <form class="update-period-selector" method="get" action="/">
+                <input type="hidden" name="tab" value="updates">
+                <input type="hidden" name="language" value="{{.Language}}">
+                <label for="update-period-select">Update period</label>
+                <select id="update-period-select" name="period" onchange="this.form.requestSubmit()">
+                  {{range .UpdatePeriods}}
+                    <option value="{{.StartDate}}"{{if eq .StartDate $.SelectedUpdatePeriod}} selected{{end}}>{{.Label}}</option>
+                  {{end}}
+                </select>
+              </form>
+              <section class="update-period-context">
+                <div><span class="update-context-kicker">Review window</span><strong>{{.UpdatePeriodRange}}</strong></div>
+                <p>{{.UpdatePeriodSummary}}</p>
+                {{if .SelectedUpdatePatches}}
+                  <div class="update-patch-links"><span>Patch notes</span>{{range .SelectedUpdatePatches}}{{if .SourceURL}}<a href="{{.SourceURL}}" target="_blank" rel="noopener noreferrer">{{.Title}}</a>{{else}}<span>{{.Title}}</span>{{end}}{{end}}</div>
+                {{end}}
+                <small>Windows start on the listed UTC release date and end before the next recorded update date. Multiple builds on one date are grouped together.</small>
+              </section>
+              <div class="update-overview-grid">
+                <div class="update-left-stack">
+                <section class="update-data-card">
+                  <h3 class="tag-analysis-title">Steam recommendation rate</h3>
+                  {{if .UpdateCurrentRates.Ready}}
+                    <p class="update-period-caption">{{.UpdateCurrentRates.Total}} English reviews in {{.UpdatePeriodRange}}</p>
+                    <div class="update-rate-row">
+                      <div class="update-rate-heading"><span>Recommended</span><strong>{{.UpdateCurrentRates.PositiveRate}}%</strong></div>
+                      <div class="update-rate-track"><span class="positive" style="width: {{.UpdateCurrentRates.PositiveWidth}}%"></span></div>
+                      <small>{{.UpdateCurrentRates.Positive}} of {{.UpdateCurrentRates.Total}} reviews</small>
+                    </div>
+                    <div class="update-rate-row">
+                      <div class="update-rate-heading"><span>Not recommended</span><strong>{{.UpdateCurrentRates.NegativeRate}}%</strong></div>
+                      <div class="update-rate-track"><span class="negative" style="width: {{.UpdateCurrentRates.NegativeWidth}}%"></span></div>
+                      <small>{{.UpdateCurrentRates.Negative}} of {{.UpdateCurrentRates.Total}} reviews</small>
+                    </div>
+                    {{if .UpdateHasPrevious}}
+                      {{if .UpdatePreviousRates.Ready}}
+                        <div class="update-rate-comparison"><span>Previous period ({{.UpdatePreviousLabel}})</span><strong>Recommended {{.UpdatePreviousRates.PositiveRate}}% · Not recommended {{.UpdatePreviousRates.NegativeRate}}%</strong><small>Change: recommended {{.UpdatePositiveChange}}; not recommended {{.UpdateNegativeChange}}</small></div>
+                      {{else}}
+                        <div class="update-rate-comparison">No English reviews were recorded in the previous update period.</div>
+                      {{end}}
+                    {{else}}
+                      <div class="update-rate-comparison">This is the earliest recorded period, so no previous-period rate is available.</div>
+                    {{end}}
+                  {{else}}
+                    <div class="analysis-inline-empty">No English reviews were posted during this period.</div>
+                  {{end}}
+                </section>
+                <section class="analysis-note update-analysis-note" aria-labelledby="update-analysis-title">
+                  <div class="analysis-note-heading">
+                    <div>
+                      <p class="card-eyebrow">Personal interpretation</p>
+                      <h3 id="update-analysis-title">Dylan's Analysis</h3>
+                    </div>
+                  </div>
+                  <p class="analysis-note-copy">{{.UpdateAnalysis}}</p>
+                </section>
+                </div>
+                <section class="update-data-card update-tag-shifts">
+                  <h3 class="tag-analysis-title">Tag sentiment change</h3>
+                  {{if .UpdateHasPrevious}}
+                    <p class="update-period-caption">Compared with {{.UpdatePreviousLabel}}. Higher-volume comparisons come first; each group is ordered from the largest positive shift to the largest negative shift.</p>
+                    <p class="update-method-note">Net change = (positive aspect share minus negative aspect share) now versus the previous period. Tag shifts exclude reviews tagged Low Information; recommendation rates above include all English reviews. Tags with fewer than 10 tagged reviews in either period are marked low volume.</p>
+                    {{if .UpdateTagMovements}}
+                      <div class="update-tag-table-wrap">
+                        <table class="update-tag-table">
+                          <thead><tr><th>Tag</th><th>Previous positive / negative</th><th>Selected positive / negative</th><th>Net change</th></tr></thead>
+                          <tbody>
+                            {{range .UpdateTagMovements}}
+                              <tr class="{{.ChangeClass}}{{if .LowSample}} low-sample{{end}}">
+                                <th scope="row">{{.Name}}{{if .LowSample}}<small>Low volume</small>{{end}}</th>
+                                <td><span>{{.PreviousPositivePercent}}% / {{.PreviousNegativePercent}}%</span><small>{{.PreviousCount}} tagged reviews</small></td>
+                                <td><span>{{.CurrentPositivePercent}}% / {{.CurrentNegativePercent}}%</span><small>{{.CurrentCount}} tagged reviews</small></td>
+                                <td class="update-net-change">{{.NetChange}}</td>
+                              </tr>
+                            {{end}}
+                          </tbody>
+                        </table>
+                      </div>
+                    {{else}}
+                      <div class="analysis-inline-empty">No active tags are available for this comparison.</div>
+                    {{end}}
+                  {{else}}
+                    <div class="analysis-inline-empty">Select a later update period to compare tag sentiment with the preceding period.</div>
+                  {{end}}
+                </section>
+              </div>
+            {{end}}
+          {{else if eq .AnalysisTab "negative_positive"}}
+            <section class="negative-positive-intro" aria-label="About positive tags in negative reviews">
+              <p class="card-eyebrow">Why this view</p>
+              <p>These players did not recommend the game, yet still described some aspects positively. Looking at those strengths alongside the other tags can show what players value even when the overall experience falls short. Reviews are ordered by their number of positive tags.</p>
+              <p>**For stats on positive tags, review the Sentiment tabs.</p>
+              <div class="negative-positive-legend" aria-label="Tag sentiment colors">
+                <span class="review-tag-badge positive">Positive</span>
+                <span class="review-tag-badge mixed">Mixed</span>
+                <span class="review-tag-badge negative">Negative</span>
+                <span class="review-tag-badge neutral">Neutral</span>
+                <span class="review-tag-badge unclear">Unclear</span>
+                <span class="review-tag-badge unspecified">Unspecified</span>
+              </div>
+            </section>
+            {{if .NegativePositiveError}}
+              <div class="review-empty-state"><strong>Reviews unavailable</strong><span>{{.NegativePositiveError}}</span></div>
+            {{else if .NegativePositiveReviews}}
+              <div class="review-grid negative-positive-grid">
+                {{range .NegativePositiveReviews}}
+                  <article class="review-item negative-positive-review-item">
+                    <header class="review-item-header">
+                      <div class="review-item-status">
+                        <span class="recommendation-tag not-recommended">Not recommended</span>
+                        <span class="review-date">{{.CreatedAtLabel}}</span>
+                      </div>
+                      <div class="positive-tag-count"><strong>{{.PositiveTagCountLabel}}</strong><span>positive tags</span></div>
+                    </header>
+                    <div class="review-tag-list" aria-label="Review tags and aspect sentiment">
+                      {{range .Tags}}
+                        <span class="review-tag-badge {{.CSSClass}}">{{.Name}} <small>{{.SentimentName}}</small></span>
+                      {{end}}
+                    </div>
+                    <details class="review-details">
+                      <summary>
+                        <span class="review-preview">{{.ReviewText}}</span>
+                        <span class="review-action-read">Read full review</span>
+                        <span class="review-action-hide">Minimize review</span>
+                      </summary>
+                      <p>{{.ReviewText}}</p>
+                    </details>
+                    <footer class="review-item-footer">
+                      <span>{{.Language}}</span>
+                      <span>{{.PlaytimeLabel}}</span>
+                    </footer>
+                  </article>
+                {{end}}
+              </div>
+              <nav class="review-pagination" aria-label="Negative reviews with positive tags pages">
+                <span class="pagination-summary">Showing {{.NegativePositiveStart}}-{{.NegativePositiveEnd}} of {{.NegativePositiveTotal}}</span>
+                <div class="pagination-controls">
+                  {{if .NegativePositiveHasPrev}}<a href="{{.NegativePositivePrevURL}}">Previous</a>{{else}}<span class="pagination-disabled">Previous</span>{{end}}
+                  <span class="pagination-page">Page {{.NegativePositivePage}} of {{.NegativePositivePages}}</span>
+                  {{if .NegativePositiveHasNext}}<a href="{{.NegativePositiveNextURL}}">Next</a>{{else}}<span class="pagination-disabled">Next</span>{{end}}
+                </div>
+              </nav>
+            {{else}}
+              <div class="review-empty-state"><strong>No matching reviews</strong><span>No negative reviews with at least one positive aspect tag were found for this language filter.</span></div>
+            {{end}}
+          {{else if eq .AnalysisTab "positive_negative"}}
+            <section class="negative-positive-intro" aria-label="About negative tags in positive reviews">
+              <p class="card-eyebrow">Why this view</p>
+              <p>These players recommended the game while still describing some aspects negatively. Reviewing those issues alongside the other tags can show which shortcomings players have tolerance for, and help us identify what game issues our playerbase is expected to get resolved soon. Reviews are ordered by their number of negative tags.</p>
+              <p>**For stats on negative tags, review the Sentiment tabs.</p>
+              <div class="negative-positive-legend" aria-label="Tag sentiment colors">
+                <span class="review-tag-badge positive">Positive</span>
+                <span class="review-tag-badge mixed">Mixed</span>
+                <span class="review-tag-badge negative">Negative</span>
+                <span class="review-tag-badge neutral">Neutral</span>
+                <span class="review-tag-badge unclear">Unclear</span>
+                <span class="review-tag-badge unspecified">Unspecified</span>
+              </div>
+            </section>
+            {{if .NegativePositiveError}}
+              <div class="review-empty-state"><strong>Reviews unavailable</strong><span>{{.NegativePositiveError}}</span></div>
+            {{else if .NegativePositiveReviews}}
+              <div class="review-grid negative-positive-grid">
+                {{range .NegativePositiveReviews}}
+                  <article class="review-item negative-positive-review-item">
+                    <header class="review-item-header">
+                      <div class="review-item-status">
+                        <span class="recommendation-tag recommended">Recommended</span>
+                        <span class="review-date">{{.CreatedAtLabel}}</span>
+                      </div>
+                      <div class="positive-tag-count negative-tag-count"><strong>{{.PositiveTagCountLabel}}</strong><span>negative tags</span></div>
+                    </header>
+                    <div class="review-tag-list" aria-label="Review tags and aspect sentiment">
+                      {{range .Tags}}
+                        <span class="review-tag-badge {{.CSSClass}}">{{.Name}} <small>{{.SentimentName}}</small></span>
+                      {{end}}
+                    </div>
+                    <details class="review-details">
+                      <summary>
+                        <span class="review-preview">{{.ReviewText}}</span>
+                        <span class="review-action-read">Read full review</span>
+                        <span class="review-action-hide">Minimize review</span>
+                      </summary>
+                      <p>{{.ReviewText}}</p>
+                    </details>
+                    <footer class="review-item-footer">
+                      <span>{{.Language}}</span>
+                      <span>{{.PlaytimeLabel}}</span>
+                    </footer>
+                  </article>
+                {{end}}
+              </div>
+              <nav class="review-pagination" aria-label="Positive reviews with negative tags pages">
+                <span class="pagination-summary">Showing {{.NegativePositiveStart}}-{{.NegativePositiveEnd}} of {{.NegativePositiveTotal}}</span>
+                <div class="pagination-controls">
+                  {{if .NegativePositiveHasPrev}}<a href="{{.NegativePositivePrevURL}}">Previous</a>{{else}}<span class="pagination-disabled">Previous</span>{{end}}
+                  <span class="pagination-page">Page {{.NegativePositivePage}} of {{.NegativePositivePages}}</span>
+                  {{if .NegativePositiveHasNext}}<a href="{{.NegativePositiveNextURL}}">Next</a>{{else}}<span class="pagination-disabled">Next</span>{{end}}
+                </div>
+              </nav>
+            {{else}}
+              <div class="review-empty-state"><strong>No matching reviews</strong><span>No positive reviews with at least one negative aspect tag were found for this language filter.</span></div>
+            {{end}}
+          {{else if eq .AnalysisTab "issue_combinations"}}
+            <section class="issue-combinations-intro" aria-label="About issue combinations">
+              <p class="card-eyebrow">About this view</p>
+              <p>This view counts pairs of tags that both have <strong>negative aspect sentiment</strong> in the same review. It can reveal issues that tend to be mentioned together. A negative tag does not mean the whole Steam review is negative; positive and mixed Steam recommendations can also appear here. Low-information reviews are excluded.</p>
+            </section>
+            {{if .IssueCombinationError}}
+              <div class="review-empty-state"><strong>Issue combinations unavailable</strong><span>{{.IssueCombinationError}}</span></div>
+            {{else if .IssueCombinationRows}}
+              <div class="issue-combination-grid">
+                <section class="issue-chart-card issue-heatmap-card" aria-label="Heatmap of negative tag co-occurrence counts">
+                  <div class="issue-chart-heading"><div><p class="card-eyebrow">Co-occurrence heatmap</p><h3>Negative tags appearing together</h3></div><span>{{.IssueCombinationTotal}} tag pairs</span></div>
+                  <p class="issue-chart-caption">Each cell is the number of reviews containing both row and column tags with negative aspect sentiment. Darker cells indicate more reviews.</p>
+                  <div class="issue-heatmap-scroll">
+                    <table class="issue-heatmap">
+                      <thead><tr><th scope="col">Tag</th>{{range .IssueCombinationTags}}<th scope="col">{{.}}</th>{{end}}</tr></thead>
+                      <tbody>
+                        {{range .IssueCombinationRows}}
+                          <tr><th scope="row">{{.TagName}}</th>{{range .Cells}}<td class="{{.HeatClass}}" title="{{.Title}}">{{.CountLabel}}</td>{{end}}</tr>
+                        {{end}}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+                <section class="issue-chart-card issue-pairs-card" aria-label="Most frequent negative tag combinations">
+                  <div class="issue-chart-heading"><div><p class="card-eyebrow">Most frequent pairs</p><h3>Commonly co-mentioned issues</h3></div></div>
+                  <p class="issue-chart-caption">Ranked by the number of reviews containing both negative tags.</p>
+                  <ol class="issue-pair-list">
+                    {{range .IssueCombinationPairs}}
+                      <li class="issue-pair-item">
+                        <div class="issue-pair-heading"><span><strong>{{.TagAName}}</strong><span class="issue-pair-join">+</span><strong>{{.TagBName}}</strong></span><b>{{.CountLabel}}</b></div>
+                        <div class="issue-pair-track" role="img" aria-label="{{.CountLabel}} reviews mention both {{.TagAName}} and {{.TagBName}}"><span style="width: {{.BarWidth}}%"></span></div>
+                        <small>reviews mention both</small>
+                      </li>
+                    {{end}}
+                  </ol>
+                </section>
+              </div>
+            {{else}}
+              <div class="review-empty-state"><strong>No issue combinations yet</strong><span>No reviews in this language filter contain two or more negatively tagged aspects.</span></div>
+            {{end}}
+          {{else if or (eq .AnalysisTab "sentiment") (eq .AnalysisTab "informative")}}
+            {{if .TagOptions}}
+              <form class="tag-selector" method="get" action="/">
+                {{if .InformativeOnly}}<p class="informative-exclusion-note">Reviews tagged <strong>Low Information</strong> are excluded from sentiment, tag coverage, and tagged-review counts.</p>{{end}}
+                <input type="hidden" name="tab" value="{{.AnalysisTab}}">
+                <input type="hidden" name="language" value="{{.Language}}">
+                <div class="tag-topic-control">
+                  <label for="sentiment-tag">Review Tag</label>
+                  <select id="sentiment-tag" name="tag" onchange="this.form.requestSubmit()">
+                    {{range .TagOptions}}
+                      <option value="{{.Key}}"{{if and $.TagCountsReady (gt .ReviewCount 100)}} class="tag-high-volume"{{end}}{{if eq .Key $.SelectedTagKey}} selected{{end}}>{{if and $.TagCountsReady (gt .ReviewCount 100)}}★ {{end}}{{.Name}}{{if $.TagCountsReady}} ({{.ReviewCount}}){{end}}</option>
+                    {{end}}
+                  </select>
+                </div>
+                <div class="tag-definition">
+                  <span class="tag-definition-label">Tag definition</span>
+                  <p>{{.SelectedTagDescription}}</p>
+                </div>
+              </form>
+            {{end}}
+            <div class="tag-analysis-grid">
+              <section class="fun-breakdown" aria-label="Sentiment breakdown for reviews tagged {{.SelectedTagName}}">
+                <h3 class="tag-analysis-title">{{.SelectedTagName}} sentiment</h3>
+                {{if .TagBreakdownError}}
+                  <div class="analysis-inline-error">{{.TagBreakdownError}}</div>
+                {{else if and .TagBreakdownReady (gt .TagReviewCountRaw 0)}}
+                  <div class="fun-breakdown-summary"><strong>{{.TagReviewCount}}</strong><span>{{if .InformativeOnly}}informative English{{else}}English{{end}} reviews tagged</span></div>
+                  {{if .TagReviewShareError}}
+                    <div class="tag-review-coverage-error">{{.TagReviewShareError}}</div>
+                  {{else}}
+                    <div class="tag-review-coverage">
+                      <div class="tag-review-coverage-heading"><span>{{if .InformativeOnly}}Share of informative English reviews{{else}}Share of all English reviews{{end}}</span><strong>{{.TagReviewShare}}%</strong></div>
+                      <div class="fun-sentiment-progress tag-overall-coverage" role="progressbar" aria-label="Share of {{if .InformativeOnly}}informative {{end}}English reviews assigned the {{.SelectedTagName}} tag" aria-valuemin="0" aria-valuemax="{{if gt .TagReviewTotalRaw 0}}{{.TagReviewTotalRaw}}{{else}}1{{end}}" aria-valuenow="{{.TagReviewCountRaw}}"><span style="width: {{.TagReviewShare}}%"></span></div>
+                      <small>{{.TagReviewCount}} of {{.TagReviewTotal}} {{if .InformativeOnly}}informative {{end}}English reviews</small>
+                    </div>
+                  {{end}}
+                  <div class="fun-sentiment-list">
+                    {{range .TagSentiments}}
+                      <div class="fun-sentiment-row">
+                        <div class="fun-sentiment-heading"><span class="fun-sentiment-name"><span class="fun-sentiment-dot {{.CSSClass}}"></span>{{.Name}}</span><span class="fun-sentiment-value">{{.PercentText}}% <small>({{.Count}})</small></span></div>
+                        <div class="fun-sentiment-progress {{.CSSClass}}" role="progressbar" aria-label="{{.Name}} sentiment" aria-valuemin="0" aria-valuemax="{{$.TagReviewCountRaw}}" aria-valuenow="{{.Raw}}"><span style="width: {{.PercentText}}%"></span></div>
+                      </div>
+                    {{end}}
+                  </div>
+                  <p class="fun-breakdown-note">Share of reviews assigned the <strong>{{.SelectedTagName}}</strong> tag. Neutral is included.</p>
+                {{else}}
+                  <div class="analysis-inline-empty">No {{if .InformativeOnly}}informative {{end}}English reviews have this tag yet.</div>
+                {{end}}
+              </section>
+
+              <section class="fun-breakdown tag-coverage-card" aria-label="Tag coverage for {{.SelectedTagName}}">
+                <h3 class="tag-analysis-title">Tag coverage</h3>
+                {{if .TagCoverageError}}
+                  <div class="analysis-inline-error">{{.TagCoverageError}}</div>
+                {{else if .TagCoverageReady}}
+                  <div class="tag-coverage-summary">
+                    <div class="tag-coverage-rate">
+                      <span class="tag-coverage-label">Positive reviews mentioning {{.SelectedTagName}}</span>
+                      <strong>{{.TagCoverage.Positive.PercentText}}%</strong>
+                      <div class="fun-sentiment-progress tag-coverage-progress positive" role="progressbar" aria-label="Positive review tag coverage" aria-valuemin="0" aria-valuemax="{{if gt .TagCoverage.Positive.TotalRaw 0}}{{.TagCoverage.Positive.TotalRaw}}{{else}}1{{end}}" aria-valuenow="{{.TagCoverage.Positive.TaggedRaw}}"><span style="width: {{.TagCoverage.Positive.PercentText}}%"></span></div>
+                      <small>{{.TagCoverage.Positive.TaggedCount}} of {{.TagCoverage.Positive.TotalCount}} {{if $.InformativeOnly}}informative {{end}}English positive reviews</small>
+                    </div>
+                    <div class="tag-coverage-rate">
+                      <span class="tag-coverage-label">Negative reviews mentioning {{.SelectedTagName}}</span>
+                      <strong>{{.TagCoverage.Negative.PercentText}}%</strong>
+                      <div class="fun-sentiment-progress tag-coverage-progress negative" role="progressbar" aria-label="Negative review tag coverage" aria-valuemin="0" aria-valuemax="{{if gt .TagCoverage.Negative.TotalRaw 0}}{{.TagCoverage.Negative.TotalRaw}}{{else}}1{{end}}" aria-valuenow="{{.TagCoverage.Negative.TaggedRaw}}"><span style="width: {{.TagCoverage.Negative.PercentText}}%"></span></div>
+                      <small>{{.TagCoverage.Negative.TaggedCount}} of {{.TagCoverage.Negative.TotalCount}} {{if $.InformativeOnly}}informative {{end}}English negative reviews</small>
+                    </div>
+                  </div>
+                  <div class="tag-coverage-counts">
+                    <h4>Tagged review counts</h4>
+                    <div class="tag-coverage-count-grid">
+                      <section class="tag-coverage-count-card" aria-label="Positive tagged reviews split by aspect sentiment">
+                        <div class="tag-coverage-count-heading"><span>Positive reviews</span><strong>{{.TagCoverage.Positive.TaggedCount}}</strong></div>
+                        <div class="tag-sentiment-bars">
+                          {{range .TagCoverage.Positive.Sentiments}}
+                            <div class="tag-sentiment-bar-column">
+                              <div class="tag-sentiment-bar-track" title="{{.Name}}: {{.PercentText}}% ({{.Count}} reviews)">
+                                <span class="tag-sentiment-bar-fill {{.CSSClass}}" style="height: {{.PercentText}}%"></span>
+                              </div>
+                              <span class="tag-sentiment-bar-percent">{{.PercentText}}%</span>
+                              <span class="tag-sentiment-bar-label">{{.Name}}</span>
+                            </div>
+                          {{end}}
+                        </div>
+                        {{if gt .TagCoverage.Positive.UnspecifiedRaw 0}}<p class="tag-sentiment-unassigned">{{.TagCoverage.Positive.UnspecifiedCount}} have no recorded sentiment.</p>{{end}}
+                      </section>
+                      <section class="tag-coverage-count-card" aria-label="Negative tagged reviews split by aspect sentiment">
+                        <div class="tag-coverage-count-heading"><span>Negative reviews</span><strong>{{.TagCoverage.Negative.TaggedCount}}</strong></div>
+                        <div class="tag-sentiment-bars">
+                          {{range .TagCoverage.Negative.Sentiments}}
+                            <div class="tag-sentiment-bar-column">
+                              <div class="tag-sentiment-bar-track" title="{{.Name}}: {{.PercentText}}% ({{.Count}} reviews)">
+                                <span class="tag-sentiment-bar-fill {{.CSSClass}}" style="height: {{.PercentText}}%"></span>
+                              </div>
+                              <span class="tag-sentiment-bar-percent">{{.PercentText}}%</span>
+                              <span class="tag-sentiment-bar-label">{{.Name}}</span>
+                            </div>
+                          {{end}}
+                        </div>
+                        {{if gt .TagCoverage.Negative.UnspecifiedRaw 0}}<p class="tag-sentiment-unassigned">{{.TagCoverage.Negative.UnspecifiedCount}} have no recorded sentiment.</p>{{end}}
+                      </section>
+                    </div>
+                    <p class="tag-sentiment-bars-note">Each bar shows sentiment as a share of that tagged review group. Percentages appear below the bars.</p>
+                  </div>
+                {{end}}
+              </section>
+            </div>
+          {{end}}
+          {{if and (ne .AnalysisTab "updates") (ne .AnalysisTab "negative_positive") (ne .AnalysisTab "positive_negative")}}
+          <section class="analysis-note" aria-labelledby="analysis-note-title">
+            <div class="analysis-note-heading">
+              <div>
+                <p class="card-eyebrow">Personal interpretation</p>
+                <h3 id="analysis-note-title">Dylan's Analysis</h3>
+              </div>
+            </div>
+            <p class="analysis-note-copy">{{.PersonalAnalysis}}</p>
+          </section>
+          {{end}}
+        </section>
+
+        <aside class="dashboard-right-rail" aria-label="Review summary">
+          <div class="review-summary-stack">
+            <article class="filter-card">
+              <div class="card-heading-inline">
+                <div><p class="card-eyebrow">Language</p></div>
+              </div>
+              <nav class="language-toggle" aria-label="Filter reviews by language">
+                <a href="/?tab={{.AnalysisTab}}&language=english&page=1{{if or (eq .AnalysisTab "sentiment") (eq .AnalysisTab "informative")}}&tag={{.SelectedTagKey}}{{end}}{{if eq .AnalysisTab "updates"}}&period={{.SelectedUpdatePeriod}}{{end}}" class="language-option{{if .EnglishSelected}} active{{end}}" aria-pressed="{{.EnglishSelected}}">English</a>
+                <a href="/?tab={{.AnalysisTab}}&language=all&page=1{{if or (eq .AnalysisTab "sentiment") (eq .AnalysisTab "informative")}}&tag={{.SelectedTagKey}}{{end}}{{if eq .AnalysisTab "updates"}}&period={{.SelectedUpdatePeriod}}{{end}}" class="language-option{{if .AllSelected}} active{{end}}" aria-pressed="{{.AllSelected}}">All languages</a>
+              </nav>
+            </article>
+
+            <article class="total-card">
+              <div class="card-heading-inline">
+                <div><p class="card-eyebrow">Database total</p><h2>Total reviews</h2></div>
+                <span class="card-icon" aria-hidden="true">#</span>
+              </div>
+              {{if .ReviewCountReady}}
+                <p class="total-value">{{.ReviewCount}}</p>
+                <p class="total-caption">{{.ReviewCaption}}</p>
+              {{else}}
+                <p class="total-value total-error">--</p>
+                <p class="total-caption">{{.ErrorMessage}}</p>
+              {{end}}
+            </article>
+
+            <article class="collection-card">
+              <div class="card-heading-inline">
+                <div><p class="card-eyebrow">Latest Pipeline Activity</p></div>
+              </div>
+              <div class="collection-row"><span>New or updated reviews</span><strong class="coming-soon">Coming soon</strong></div>
+              <div class="collection-row"><span>Last full review update</span><strong class="coming-soon">Coming soon</strong></div>
+            </article>
+          </div>
+
+          <article class="sentiment-card blue-card">
+            <div class="card-heading-inline">
+              <div><p class="card-eyebrow">Recommendation ratio</p><h2>Positive vs. negative</h2></div>
+              <span class="card-icon" aria-hidden="true">% </span>
+            </div>
+            {{if .BreakdownReady}}
+              <div class="sentiment-chart" role="img" aria-label="Positive reviews: {{.PositiveCount}}, {{.PositivePercent}} percent. Negative reviews: {{.NegativeCount}}, {{.NegativePercent}} percent.">
+                <div class="sentiment-bar-group">
+                  <div class="sentiment-bar-value">{{.PositivePercent}}%</div>
+                  <progress class="sentiment-progress positive" max="{{.RatedTotal}}" value="{{.PositiveRaw}}">{{.PositivePercent}}%</progress>
+                  <div class="sentiment-bar-label"><span class="legend-dot positive-dot"></span>Positive</div>
+                  <div class="sentiment-bar-count">{{.PositiveCount}} reviews</div>
+                </div>
+                <div class="sentiment-bar-group">
+                  <div class="sentiment-bar-value">{{.NegativePercent}}%</div>
+                  <progress class="sentiment-progress negative" max="{{.RatedTotal}}" value="{{.NegativeRaw}}">{{.NegativePercent}}%</progress>
+                  <div class="sentiment-bar-label"><span class="legend-dot negative-dot"></span>Negative</div>
+                  <div class="sentiment-bar-count">{{.NegativeCount}} reviews</div>
+                </div>
+              </div>
+              <p class="sentiment-caption">Share among reviews with a recommendation</p>
+            {{else}}
+              <div class="sentiment-unavailable"><strong>Breakdown unavailable</strong><span>{{.BreakdownError}}</span></div>
+            {{end}}
+          </article>
+        </aside>
+      </div>
+
+      <footer class="dashboard-footer"><span>Source: public Steam reviews</span><span>Counts reflect the selected language filter</span></footer>
+    </section>
+  </main>
+  <script>
+    (() => {
+      const indicator = document.getElementById('page-loading-indicator');
+      const message = document.getElementById('page-loading-message');
+      const main = document.querySelector('.dashboard-content');
+      let showTimer;
+
+      function showLoading(text) {
+        window.clearTimeout(showTimer);
+        showTimer = window.setTimeout(() => {
+          message.textContent = text;
+          indicator.classList.add('is-loading');
+          indicator.setAttribute('aria-hidden', 'false');
+          main?.setAttribute('aria-busy', 'true');
+        }, 120);
+      }
+
+      function navigationMessage(link) {
+        const tab = link.closest('.analysis-tab');
+        if (tab) return `Loading ${tab.textContent.trim()}…`;
+        if (link.closest('.review-pagination')) return 'Loading reviews…';
+        return 'Loading dashboard…';
+      }
+
+      function formMessage(form) {
+        if (form.matches('.tag-selector')) {
+          const select = form.querySelector('select[name="tag"]');
+          const tag = select?.selectedOptions[0]?.textContent.trim();
+          const tab = form.querySelector('input[name="tab"]')?.value;
+          return `Loading ${tag || 'tag'} ${tab === 'informative' ? 'optimized ' : ''}sentiment…`;
+        }
+        if (form.matches('.update-period-selector')) return 'Loading update period…';
+        return 'Loading dashboard…';
+      }
+
+      document.addEventListener('click', (event) => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const link = event.target.closest('a[href]');
+        if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
+        const destination = new URL(link.href, window.location.href);
+        if (destination.origin !== window.location.origin || destination.pathname !== '/') return;
+        showLoading(navigationMessage(link));
+      });
+
+      document.addEventListener('submit', (event) => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || event.defaultPrevented) return;
+        const destination = new URL(form.action || window.location.href, window.location.href);
+        if (destination.origin !== window.location.origin) return;
+        showLoading(formMessage(form));
+      });
+
+      window.addEventListener('pageshow', () => {
+        window.clearTimeout(showTimer);
+        indicator.classList.remove('is-loading');
+        indicator.setAttribute('aria-hidden', 'true');
+        main?.setAttribute('aria-busy', 'false');
+      });
+    })();
+  </script>
+</body>
+</html>

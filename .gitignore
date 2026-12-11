@@ -1,0 +1,12 @@
+references.txt
+roadmap.md
+.vscode/
+.env
+config.public.json
+config.secret.json
+.venv/
+__pycache__/
+*.py[cod]
+*.secret.json
+data/tagging/
+supabase/.temp/
