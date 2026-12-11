@@ -42,3 +42,15 @@ python -m scripts.ingest_raw_reviews
 The collector stores raw payload snapshots, updates normalized review rows, and sweeps eligible English reviews that have no triage row. Completed tagging batches are saved as they finish; failed reviews remain eligible for a later run. Use `--full-reconcile` periodically to refresh mutable fields across the review history.
 
 The dashboard and reports are exploratory: Steam reviews are voluntary feedback, and AI-generated tags should be interpreted alongside the original reviews.
+
+## Time invested
+
+| Project work | Time |
+| --- | ---: |
+| Research and brainstorming for the pipeline and Steam API | 5 hours |
+| Pipeline setup | 10 hours |
+| Hand-tuning the training data | 5 hours |
+| Refining tag descriptions with AI tagging batches | 5 hours |
+| Dashboard design, analysis tabs, and personal interpretation of results | 10+ hours |
+| Google Cloud Run research and getting the site online | 5 hours |
+| **Total** | **40+ hours** |

@@ -40,6 +40,10 @@ erDiagram
     REVIEW_TAGS ||--o{ DYLAN_ANALYSIS : "analysis by tag"
 ```
 
+### Supabase schema
+
+![Supabase schema diagram](steamreview-da_schema.png)
+
 ## Demo
 
 - **Interactive demo:** [Open the live dashboard](https://gamereviews-da.dylansteenhoek.com)
